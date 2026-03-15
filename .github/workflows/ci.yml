@@ -1,0 +1,41 @@
+# Optional CI: lint and test backend/frontend
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: |
+          cd backend
+          pip install -r requirements.txt
+      - name: Generate data and train
+        run: |
+          pip install pandas numpy
+          python data/generate_synthetic_telecom_data.py
+          cd backend && python train.py
+        env:
+          DATA_DIR: ${{ github.workspace }}/data
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install and build
+        run: |
+          cd frontend
+          npm install
+          npm run build

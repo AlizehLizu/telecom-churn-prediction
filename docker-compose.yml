@@ -1,0 +1,52 @@
+# Telecom Churn Prediction Platform - local run
+# Usage: docker-compose up --build
+# Then open http://localhost:3000 (frontend) and http://localhost:8000/docs (API)
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATA_DIR=/app/data
+    volumes:
+      - ./data:/app/data
+      - backend_models:/app/models
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /app/models/churn_model.joblib ] && [ -f /app/data/sample_telecom_customers.csv ]; then
+          echo "Training model..."
+          python train.py
+        fi
+        exec uvicorn main:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    environment:
+      - VITE_API_URL=/api
+
+  # Optional: MLflow for experiment tracking
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:latest
+    ports:
+      - "5000:5000"
+    command: mlflow server --host 0.0.0.0 --port 5000
+    profiles:
+      - mlflow
+
+volumes:
+  backend_models:
